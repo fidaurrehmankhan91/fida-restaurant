@@ -4,12 +4,14 @@ import { getFirestore, collection, addDoc, doc, getDoc, setDoc, updateDoc, onSna
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-// Firebase console se apna config yahan paste karein
+// Aap ke Firebase project ka config
 const firebaseConfig = {
-  apiKey: "PASTE_HERE",
-  authDomain: "PASTE_HERE",
-  projectId: "PASTE_HERE",
-  appId: "PASTE_HERE"
+  apiKey: "AIzaSyDIOHXYSPHaI3MNIP-AIUXHkDC2LQjZ_Ic",
+  authDomain: "fida-restaurant-51f44.firebaseapp.com",
+  projectId: "fida-restaurant-51f44",
+  storageBucket: "fida-restaurant-51f44.firebasestorage.app",
+  messagingSenderId: "1035073908196",
+  appId: "1:1035073908196:web:6cc982b5ef57049100abf1"
 };
 
 export const ready = firebaseConfig.apiKey !== "PASTE_HERE";
