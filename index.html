@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fida Restaurant</title>
+<style>
+  :root { --green:#14483c; --mustard:#f2b134; --paper:#fbfcf8; --ink:#1d2a26; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:"Trebuchet MS",Tahoma,sans-serif; background:var(--paper); color:var(--ink); line-height:1.7; }
+  header { background:var(--green); color:#fff; text-align:center; padding:40px 16px; border-bottom:8px solid var(--mustard); }
+  main { max-width:640px; margin:auto; padding:20px 16px 120px; }
+  input { width:100%; padding:10px; font:inherit; border:1px solid #aab8b2; border-radius:6px; }
+  button { font:inherit; border:1px solid var(--green); background:#fff; color:var(--ink); border-radius:6px; padding:5px 14px; cursor:pointer; }
+  button.main { background:var(--mustard); border-color:var(--mustard); }
+  #cats { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+  #cats .active { background:var(--green); color:#fff; }
+  .item { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:2px dotted #aab8b2; }
+  .item span { flex:1; }
+  /* Cart neeche chipka rehta hai */
+  #bar { position:fixed; bottom:0; left:0; right:0; background:var(--green); color:#fff; text-align:center; padding:14px; }
+</style>
+</head>
+<body>
+<header>
+  <button id="lang">اردو</button>
+  <h1>Fida Restaurant</h1>
+  <p id="tagline"></p>
+</header>
+<main>
+  <input id="search">
+  <div id="cats"></div>
+  <div id="menu"></div>
+</main>
+<div id="bar"></div>
+
+<script>
+// 1) Categories: [English, Urdu]
+const cats = {
+  all:["All","سب"], rice:["Rice","چاول"], karahi:["Karahi","کڑاہی"],
+  bbq:["BBQ","بار بی کیو"], fast:["Fast Food","فاسٹ فوڈ"], drinks:["Drinks","مشروبات"]
+};
+
+// 2) Dishes: [category, English, Urdu, price]. Nayi dish ke liye nayi line likhein
+const dishes = [
+  ["rice","Chicken Biryani","چکن بریانی",350],
+  ["rice","Beef Pulao","بیف پلاؤ",400],
+  ["rice","Kabuli Pulao","کابلی پلاؤ",450],
+  ["rice","Egg Fried Rice","انڈہ فرائیڈ رائس",300],
+  ["karahi","Chicken Karahi (half)","چکن کڑاہی (آدھی)",900],
+  ["karahi","Mutton Karahi (half)","مٹن کڑاہی (آدھی)",1800],
+  ["karahi","Chicken Handi","چکن ہانڈی",1000],
+  ["karahi","Daal Fry","دال فرائی",250],
+  ["bbq","Seekh Kabab (4)","سیخ کباب (4)",400],
+  ["bbq","Chicken Tikka","چکن تکہ",350],
+  ["bbq","Malai Boti","ملائی بوٹی",500],
+  ["bbq","Chapli Kabab (2)","چپلی کباب (2)",450],
+  ["fast","Zinger Burger","زنگر برگر",400],
+  ["fast","Chicken Shawarma","چکن شوارما",250],
+  ["fast","French Fries","فرنچ فرائز",200],
+  ["fast","Chicken Pizza","چکن پیزا",900],
+  ["drinks","Chai","چائے",80],
+  ["drinks","Kahwa","قہوہ",60],
+  ["drinks","Lassi","لسی",150],
+  ["drinks","Cold Drink","کولڈ ڈرنک",100]
+];
+
+// 3) Baqi text: [English, Urdu]
+const text = {
+  tagline:["Fresh food every day","روزانہ تازہ کھانا"],
+  search:["Search a dish","کھانا تلاش کریں"],
+  add:["Add","شامل کریں"],
+  total:["Total: Rs","کل رقم: روپے"],
+  clear:["Clear","صاف کریں"]
+};
+
+let lang = 0;          // 0 = English, 1 = Urdu
+let category = "all";
+const cart = {};       // dish number: quantity
+
+const $ = id => document.getElementById(id);
+
+// Naya button banane wala function
+function makeButton(label, onClick, style = "") {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.className = style;
+  b.onclick = onClick;
+  return b;
+}
+
+function showCats() {
+  $("cats").innerHTML = "";
+  for (const key in cats) {
+    $("cats").append(makeButton(cats[key][lang],
+      () => { category = key; showCats(); showMenu(); },
+      key === category ? "active" : ""));
+  }
+}
+
+function showMenu() {
+  const word = $("search").value.toLowerCase();
+  $("menu").innerHTML = "";
+  dishes.forEach((d, i) => {
+    const [cat, en, ur, price] = d;
+    if (category !== "all" && cat !== category) return;       // category filter
+    if (!(en + ur).toLowerCase().includes(word)) return;      // search filter
+
+    const row = document.createElement("div");
+    row.className = "item";
+    row.innerHTML = `<span>${lang ? ur : en}</span><b>Rs ${price}</b>`;
+    if (cart[i]) {
+      row.append(makeButton("−", () => change(i, -1)), cart[i]);
+    }
+    row.append(makeButton(cart[i] ? "+" : text.add[lang], () => change(i, 1), "main"));
+    $("menu").append(row);
+  });
+}
+
+// Cart mein quantity barhana ya ghatana
+function change(i, amount) {
+  cart[i] = (cart[i] || 0) + amount;
+  if (cart[i] <= 0) delete cart[i];
+  showMenu();
+  showTotal();
+}
+
+function showTotal() {
+  let total = 0;
+  for (const i in cart) total += dishes[i][3] * cart[i];
+  $("bar").innerHTML = `<b>${text.total[lang]} ${total}</b> `;
+  $("bar").append(makeButton(text.clear[lang], () => {
+    for (const i in cart) delete cart[i];
+    showMenu();
+    showTotal();
+  }));
+}
+
+// Poora page current language mein dikhao
+function showAll() {
+  document.documentElement.lang = lang ? "ur" : "en";
+  document.documentElement.dir = lang ? "rtl" : "ltr";  // Urdu right se left
+  $("lang").textContent = lang ? "English" : "اردو";
+  $("tagline").textContent = text.tagline[lang];
+  $("search").placeholder = text.search[lang];
+  showCats();
+  showMenu();
+  showTotal();
+}
+
+$("lang").onclick = () => { lang = 1 - lang; showAll(); };
+$("search").oninput = showMenu;
+showAll();
+</script>
+</body>
+</html>
