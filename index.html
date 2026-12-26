@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fida Restaurant</title>
+<title>Fida Khan Restaurant</title><link rel="icon" href="logo.svg">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav><b>Fida Restaurant</b>
+<nav><b style="display:flex;align-items:center;gap:8px"><img src="logo.svg" alt="FKR logo" width="46">FKR</b>
   <span><button id="lang">اردو</button> <a href="#cartBox"><button class="gold">🛒 <span id="count">0</span></button></a></span></nav>
 <header><h1 id="title"></h1><p id="tag"></p></header>
 <main>
@@ -32,8 +32,9 @@
 </main>
 
 <script src="data.js"></script>
-<script>
-const dishes = load("dishes", DEFAULT_DISHES);
+<script type="module">
+import { ready, getMenu, sendOrder } from "./firebase.js";
+let dishes = DEFAULT_DISHES;
 const cart = {};                 // dish number: quantity
 let lang = 0, cat = "all";
 const $ = id => document.getElementById(id);
@@ -90,20 +91,24 @@ $("pay").onchange = () => {
   $("payInfo").textContent = online ? (PAY_NUMBER ? "Send money to: " + PAY_NUMBER : "Ask for the payment number on WhatsApp: 03455389822") : "";
 };
 
-$("form").onsubmit = e => {
+$("form").onsubmit = async e => {
   e.preventDefault();
   if (!total()) return $("cart").scrollIntoView();
   const order = {
-    id: Date.now(), date: new Date().toDateString(), name: $("name").value, phone: $("phone").value,
+    date: new Date().toDateString(), name: $("name").value, phone: $("phone").value,
     address: $("address").value, pay: $("pay").value, trx: $("trx").hidden ? "" : $("trx").value,
     items: Object.entries(cart).map(([i,q]) => `${q} x ${dishes[i][1]}`).join(", "),
     total: total(), status: "Pending"
   };
-  save("orders", [order, ...load("orders", [])]);
+  $("order").disabled = true;            // double click roko
+  try { if (ready) await sendOrder(order); }
+  catch (err) { console.error(err); }    // masla ho to bhi WhatsApp chale
+  $("order").disabled = false;
   const msg = `New order\n${order.name}, ${order.phone}\n${order.address}\n${order.items}\nTotal: Rs ${order.total}\nPayment: ${order.pay} ${order.trx}`;
   location.href = `https://wa.me/${PHONE}?text=${encodeURIComponent(msg)}`;
 };
 render();
+if (ready) getMenu().then(m => { if (m) { dishes = m; render(); } }).catch(console.error);
 </script>
 </body>
 </html>

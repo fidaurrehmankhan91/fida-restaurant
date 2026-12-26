@@ -2,55 +2,88 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard | Fida Restaurant</title>
+<title>FKR Dashboard</title>
+<link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
+<style>
+  /* Aap ki photo background mein, upar halki dark parat */
+  body { min-height:100vh; background:linear-gradient(#10231dbb,#10231dbb), url(owner.jpg) center top / cover fixed; }
+  .card, .panel { background:#fffffff0; }
+</style>
 </head>
 <body>
-<nav><b>Fida Dashboard</b><a href="index.html"><button>Website</button></a></nav>
+<nav><b style="display:flex;align-items:center;gap:8px"><img src="logo.svg" alt="FKR logo" width="46">FKR Dashboard</b>
+  <span><a href="index.html"><button>Website</button></a> <button id="out" hidden>Logout</button></span></nav>
 <main>
-  <div class="grid" id="stats"></div>
-  <section class="panel wide"><h2>Orders</h2><table id="orders"></table></section>
-  <section class="panel"><h2>Add dish</h2>
-    <form id="form">
-      <select id="cat"></select>
-      <input id="en" placeholder="English name" required>
-      <input id="ur" placeholder="اردو نام" required>
-      <input id="price" type="number" min="1" placeholder="Price" required>
-      <button class="gold">Add</button>
-    </form>
-    <div id="list"></div>
-  </section>
+  <form class="panel" id="login"><h2>Owner login</h2>
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="pass" type="password" placeholder="Password" required>
+    <button class="gold">Login</button><p id="msg"></p>
+  </form>
+  <div id="app" hidden>
+    <div class="grid" id="stats"></div>
+    <section class="panel wide"><h2>Orders</h2><table id="orders"></table></section>
+    <section class="panel"><h2>Menu</h2>
+      <form id="add">
+        <select id="cat"></select>
+        <input id="en" placeholder="English name" required>
+        <input id="ur" placeholder="اردو نام" required>
+        <input id="price" type="number" min="1" placeholder="Price" required>
+        <button class="gold">Add dish</button>
+      </form>
+      <div id="list"></div>
+    </section>
+  </div>
 </main>
 <script src="data.js"></script>
-<script>
-let orders = load("orders", []), dishes = load("dishes", DEFAULT_DISHES);
+<script type="module">
+import * as fb from "./firebase.js";
 const $ = id => document.getElementById(id);
 const STATUS = ["Pending","Preparing","Delivered"];
+let dishes = DEFAULT_DISHES, stop;
 
-function render() {
+function showOrders(orders) {
   const today = orders.filter(o => o.date === new Date().toDateString());
-  const stats = [["Today’s orders", today.length], ["Today’s order value", "Rs " + today.reduce((s,o) => s+o.total, 0)],
+  const stats = [["Today’s orders", today.length], ["Today’s order value", "Rs " + today.reduce((s,o) => s + Number(o.total), 0)],
                  ["Pending", orders.filter(o => o.status === "Pending").length]];
   $("stats").innerHTML = stats.map(s => `<div class="card">${s[0]}<h2>${s[1]}</h2></div>`).join("");
-
   $("orders").innerHTML = "<tr><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th></tr>" +
-    orders.map((o,i) => `<tr><td>${safe(o.name)}<br>${safe(o.phone)}<br>${safe(o.address)}</td><td>${safe(o.items)}</td>
-      <td>Rs ${o.total}</td><td>${safe(o.pay)} ${safe(o.trx)}</td>
-      <td><select data-i="${i}">${STATUS.map(s => `<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select></td></tr>`).join("");
-
-  $("list").innerHTML = dishes.map((d,i) =>
-    `<div class="row"><span>${safe(d[1])} (Rs ${d[3]})</span><button data-del="${i}">Delete</button></div>`).join("");
+    orders.map(o => `<tr><td>${safe(o.name)}<br>${safe(o.phone)}<br>${safe(o.address)}</td><td>${safe(o.items)}</td>
+      <td>Rs ${safe(o.total)}</td><td>${safe(o.pay)} ${safe(o.trx)}</td>
+      <td><select data-id="${o.id}">${STATUS.map(s => `<option ${s===o.status?"selected":""}>${s}</option>`).join("")}</select></td></tr>`).join("");
 }
+function showMenu() {
+  $("list").innerHTML = dishes.map((d,i) =>
+    `<div class="row"><span>${safe(d[1])} (Rs ${safe(d[3])})</span><button data-del="${i}">Delete</button></div>`).join("");
+}
+const update = () => fb.saveMenu(dishes).then(showMenu).catch(e => alert(e.message));
+
 $("cat").innerHTML = Object.keys(CATS).slice(1).map(k => `<option value="${k}">${CATS[k][0]}</option>`).join("");
 
-$("orders").onchange = e => { orders[e.target.dataset.i].status = e.target.value; save("orders", orders); render(); };
-$("list").onclick = e => { if (e.target.dataset.del) { dishes.splice(e.target.dataset.del, 1); save("dishes", dishes); render(); } };
-$("form").onsubmit = e => {
-  e.preventDefault();
-  dishes.push([$("cat").value, $("en").value, $("ur").value, Number($("price").value)]);
-  save("dishes", dishes); e.target.reset(); render();
-};
-render();
+if (!fb.ready) $("msg").textContent = "Pehle firebase.js mein apna config paste karein.";
+else {
+  $("login").onsubmit = e => {
+    e.preventDefault();
+    fb.login($("email").value, $("pass").value).catch(() => $("msg").textContent = "Email ya password ghalat hai.");
+  };
+  $("out").onclick = () => fb.logout().then(() => location.reload());
+  fb.watchUser(async user => {
+    $("login").hidden = !!user;
+    $("app").hidden = $("out").hidden = !user;
+    if (stop) stop();
+    if (!user) return;
+    stop = fb.watchOrders(showOrders, e => alert(e.message));
+    dishes = await fb.getMenu() || DEFAULT_DISHES;
+    showMenu();
+  });
+  $("orders").onchange = e => fb.setStatus(e.target.dataset.id, e.target.value).catch(err => alert(err.message));
+  $("list").onclick = e => { if (e.target.dataset.del) { dishes.splice(e.target.dataset.del, 1); update(); } };
+  $("add").onsubmit = e => {
+    e.preventDefault();
+    dishes = [...dishes, [$("cat").value, $("en").value, $("ur").value, Number($("price").value)]];
+    e.target.reset(); update();
+  };
+}
 </script>
 </body>
 </html>
